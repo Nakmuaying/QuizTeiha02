@@ -1,4 +1,4 @@
-const CACHE = "quiz-teiha-continents-et-oceans-1325926ae4";
+const CACHE = "quiz-teiha-continents-et-oceans-0a0380eaf9";
 const FILES = ["./", "index.html", "manifest.webmanifest", "icon.svg", "IMAGES/carteocean.jpg", "IMAGES/carteocean.jpg", "IMAGES/carteocean.jpg", "IMAGES/carteocean.jpg", "IMAGES/carteocean.jpg", "IMAGES/carteocean.jpg", "IMAGES/carteocean.jpg", "IMAGES/carteocean.jpg", "IMAGES/carteocean.jpg", "IMAGES/carteocean.jpg", "IMAGES/carteocean.jpg"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
