@@ -82,15 +82,15 @@ const attr = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>'
 const esc = s => String(s); // les textes (formules comprises) sont déjà convertis en HTML au moment de la génération
 const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const norm = s => String(s).trim();
-
+ 
 const noteOf = x => { const r = x && x.remarque; return Array.isArray(r) ? r.join('\n') : (r ? String(r) : ''); };
 const noteHtml = n => n ? `<div class="ans note"><b>Remarque</b>${esc(n)}</div>` : '';
 const items = DATA.map(d => d.type === 'qcm'
-  ? { kind: 'qcm', q: d.question, options: d.options, correct: d.correct.map(norm), note: noteOf(d) }
+  ? { kind: 'qcm', q: d.question, options: d.options, correct: d.correct.map(norm), note: noteOf(d), img: d.image }
   : d.type === 'libre'
-  ? { kind: 'open', q: d.question, correct: d.correct, note: noteOf(d) }
+  ? { kind: 'open', q: d.question, correct: d.correct, note: noteOf(d), img: d.image }
   : { kind: 'num', titre: (d['titre '] || d.titre || '').trim(), img: d.image, variants: d.variantes, note: noteOf(d) });
-
+ 
 const hasThemes = DATA.some(d => String(d.thematique || '').trim());
 items.forEach((it, k) => { it.theme = hasThemes ? (String(DATA[k].thematique || '').trim() || 'Autres') : ''; });
 const themes = [...new Set(items.map(x => x.theme))].filter(Boolean);
@@ -98,10 +98,10 @@ const cfg = { mode: 'all', mix: true, n: 0, themes: new Set() };
 const byMode = x => cfg.mode === 'all' || (cfg.mode === 'qcm') === (x.kind === 'qcm');
 const pool = () => items.filter(x => byMode(x) && (!cfg.themes.size || cfg.themes.has(x.theme)));
 let deck = [], i = 0, score = 0, missed = [], done = false, sel = new Set(), cur = null;
-
+ 
 function best() { try { return JSON.parse(localStorage.getItem('quiz-teiha-continents-et-oceans-best')); } catch (e) { return null; } }
 function saveBest(s, n) { try { const b = best(); if (!b || s / n >= b.s / b.n) localStorage.setItem('quiz-teiha-continents-et-oceans-best', JSON.stringify({ s, n })); } catch (e) {} }
-
+ 
 function home() {
   const nQ = items.filter(x => x.kind === 'qcm').length, nO = items.length - nQ, b = best();
   const avail = themes.map(t => [t, items.filter(x => byMode(x) && x.theme === t).length]).filter(([, c]) => c > 0);
@@ -138,7 +138,7 @@ function home() {
   $app.querySelectorAll('[data-mix]').forEach(e => e.onclick = () => { cfg.mix = e.dataset.mix === '1'; home(); });
   document.getElementById('go').onclick = () => start(pool());
 }
-
+ 
 function start(list, n = cfg.n) {
   if (!list.length) return;
   if (n && n < list.length) {
@@ -148,15 +148,15 @@ function start(list, n = cfg.n) {
   deck = cfg.mix ? shuffle(list) : list.slice();
   i = 0; score = 0; missed = []; next(0);
 }
-
+ 
 function next(step) { i += step; i >= deck.length ? result() : show(); }
-
+ 
 function head() {
   return `<div class="bar" role="progressbar" aria-valuenow="${i + 1}" aria-valuemax="${deck.length}"><i style="width:${(i / deck.length) * 100}%"></i></div>
   <div class="meta"><span>Question ${i + 1} sur ${deck.length}</span><span>Score ${score}</span></div>`
     + (deck[i] && deck[i].theme ? `<p class="titre" style="margin:-12px 0 16px">${deck[i].theme}</p>` : '');
 }
-
+ 
 function show() {
   window.scrollTo(0, 0); done = false; sel = new Set();
   const it = deck[i];
@@ -164,6 +164,7 @@ function show() {
     cur = { it, opts: cfg.mix ? shuffle(it.options) : it.options.slice() };
     const multi = it.correct.length > 1;
     $app.innerHTML = head() + `<h2>${esc(it.q)}</h2>
+    ${it.img ? `<figure><img src="${attr(it.img)}" alt="Schéma" onerror="this.parentNode.remove()"></figure>` : ''}
     <p class="hint">${multi ? 'Plusieurs réponses possibles.' : 'Une seule réponse.'}</p>
     <div class="opts">${cur.opts.map((o, k) => `<button class="opt ${multi ? '' : 'single'}" data-k="${k}" aria-pressed="false"><span class="mk"></span><span>${esc(o)}</span></button>`).join('')}</div>
     <button class="btn" id="ok" disabled>Valider</button>`;
@@ -184,13 +185,13 @@ function show() {
     $app.innerHTML = head() +
       (it.kind === 'num' ? `<p class="titre">${esc(it.titre)}</p>` : '') +
       `<h2>${esc(v.question || v.q)}</h2>` +
-      (it.kind === 'num' && it.img ? `<figure><img src="${attr(it.img)}" alt="Schéma" onerror="this.parentNode.remove()"></figure>` : '') +
+      (it.img ? `<figure><img src="${attr(it.img)}" alt="Schéma" onerror="this.parentNode.remove()"></figure>` : '') +
       `<p class="hint" style="margin-top:18px">${it.kind === 'num' ? 'Cherche la réponse (sur papier si besoin), puis compare.' : 'Réponds dans ta tête ou à voix haute, puis compare.'}</p>
       <div id="slot"><button class="btn" id="rev">Voir la réponse</button></div>`;
     document.getElementById('rev').onclick = () => revealOpen();
   }
 }
-
+ 
 function gradeQcm(btn) {
   done = true;
   const { it, opts } = cur;
@@ -208,7 +209,7 @@ function gradeQcm(btn) {
   btn.insertAdjacentHTML('beforebegin', `<p class="verdict ${right ? 'ok' : 'ko'}">${right ? 'Bonne réponse.' : 'Pas tout à fait : les bonnes réponses sont cochées en vert.'}</p>` + noteHtml(it.note));
   btn.textContent = i + 1 < deck.length ? 'Question suivante' : 'Voir le résultat';
 }
-
+ 
 function revealOpen() {
   const { it, v } = cur;
   const ans = (v.correct || []).join('\n');
@@ -219,7 +220,7 @@ function revealOpen() {
   document.getElementById('yes').onclick = () => fin(true);
   document.getElementById('no').onclick = () => fin(false);
 }
-
+ 
 function result() {
   window.scrollTo(0, 0);
   const n = deck.length; saveBest(score, n);
@@ -241,4 +242,4 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
 </script>
 </body>
 </html>
-
+ 
